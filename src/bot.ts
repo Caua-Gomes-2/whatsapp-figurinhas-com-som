@@ -54,6 +54,8 @@ const CORES = availableParallelism();
 const MAX_PARALLEL = Math.max(1, Number(process.env.MAX_PARALLEL) || (CORES >= 8 ? 3 : CORES >= 4 ? 2 : 1));
 /** Pedidos na fila no total (fazendo + esperando). */
 const MAX_PENDING = Math.max(1, Number(process.env.MAX_PENDING) || 20);
+/** Duração padrão da figurinha animada quando a pessoa não pede um trecho (menos trabalho e animação mais fluida). */
+const DEFAULT_SECONDS = Math.min(MAX_SECONDS, Math.max(1, Number(process.env.DEFAULT_SECONDS) || 6));
 /** Ao voltar de uma queda, responde pedidos mandados até tantos minutos atrás. */
 const MAX_AGE_MINUTES = Math.max(1, Number(process.env.MAX_MESSAGE_AGE_MINUTES) || 180);
 /** Ritmo máximo de mensagens enviadas pelo bot (respostas, reações, figurinhas). */
@@ -310,7 +312,7 @@ function clipNotice(result: StickerResult, startOffset: number, explicit: boolea
   const start = startOffset + (result.startSeconds ?? 0);
   const end = start + (result.clipSeconds ?? result.durationMs / 1000);
   if (explicit || start > 0) return `Usei o trecho de ${formatTime(start)} a ${formatTime(end)}.`;
-  if (result.trimmed) return 'Usei só os primeiros 10 segundos. Para outro trecho, mande por exemplo *!som 0:42*.';
+  if (result.trimmed) return `Usei só os primeiros ${Math.round(result.clipSeconds ?? DEFAULT_SECONDS)} segundos. Para outro trecho ou mais tempo (até 10 s), mande por exemplo *!som 0:42-0:52*.`;
   return undefined;
 }
 
@@ -343,7 +345,7 @@ async function handle(job: PendingJob): Promise<void> {
   const parsedClip = parseClip(text) as Exclude<ReturnType<typeof parseClip>, { error: string }>;
   const linkStart = link?.platform === 'youtube' ? youtubeStart(link.url) : undefined;
   const clip = parsedClip ?? (linkStart ? { start: linkStart } : undefined);
-  const clipSeconds = Math.min(MAX_SECONDS, clip?.seconds ?? MAX_SECONDS);
+  const clipSeconds = Math.min(MAX_SECONDS, clip?.seconds ?? DEFAULT_SECONDS);
 
   const started = performance.now();
   const delayMs = Date.now() - job.sentAt;
