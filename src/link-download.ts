@@ -165,7 +165,9 @@ async function fetchClip(c: Candidate, clip: LinkClip, maxBytes: number): Promis
     await ffmpeg(['-protocol_whitelist', 'https,tls,tcp', '-user_agent', UA, ...(headers ? ['-headers', headers] : []),
       ...(clip.start > 0 ? ['-ss', clip.start.toFixed(3)] : []), '-t', clip.seconds.toFixed(3), '-i', c.url,
       '-map', '0:v:0', '-map', '0:a:0?',
-      ...(clip.start > 0 ? ['-c:v', 'libx264', '-preset', 'ultrafast', '-crf', '16', '-c:a', 'aac', '-b:a', '160k'] : ['-c', 'copy']),
+      // Recodificando, já reduz para no máximo 640 px no lado menor: a figurinha tem 512 px e o servidor gasta menos CPU.
+      ...(clip.start > 0 ? ['-vf', "scale='if(lt(iw,ih),min(640,iw),-2)':'if(lt(iw,ih),-2,min(640,ih))'",
+        '-c:v', 'libx264', '-preset', 'ultrafast', '-crf', '16', '-c:a', 'aac', '-b:a', '160k'] : ['-c', 'copy']),
       '-movflags', '+faststart', out], 120_000);
     const buffer = await readFile(out);
     if (buffer.length > maxBytes) throw new TooBigError();
@@ -217,6 +219,15 @@ export async function downloadFromLink(link: FoundLink, options: LinkDownloadOpt
       continue;
     }
     for (const candidate of candidates.slice(0, 3)) {
+      // Para figurinha, baixa só o trecho usado (até 10 s) em vez do vídeo inteiro: bem mais rápido.
+      if (clip) {
+        try {
+          return { buffer: await fetchClip(candidate, clip, maxBytes), platform: link.platform, title: candidate.title, trimmed: true, startApplied: true };
+        } catch (cutError) {
+          if (cutError instanceof TooBigError) tooBig = true;
+          log(`${source.name}: trecho direto falhou: ${cutError instanceof Error ? cutError.message : cutError}`);
+        }
+      }
       try {
         return { buffer: await fetchLimited(candidate, maxBytes), platform: link.platform, title: candidate.title, trimmed: false, startApplied: false };
       } catch (error) {
