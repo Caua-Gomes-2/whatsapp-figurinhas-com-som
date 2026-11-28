@@ -127,7 +127,7 @@ function stepFilter(fit: FitMode, [fps, , detail]: readonly [number, number, num
 
 async function encodeWebp(source: string, output: string, filter: string, quality: number, timeoutMs = 120_000): Promise<number> {
   await ffmpeg(['-loglevel', 'error', '-i', source, '-an', '-vf', filter,
-    '-c:v', 'libwebp_anim', '-lossless', '0', '-quality', String(quality), '-compression_level', '4',
+    '-c:v', 'libwebp_anim', '-lossless', '0', '-quality', String(quality), '-compression_level', '2',
     '-loop', '0', '-f', 'webp', output], timeoutMs);
   return (await stat(output)).size;
 }
