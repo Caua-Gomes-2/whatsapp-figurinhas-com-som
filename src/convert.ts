@@ -64,9 +64,10 @@ export type StickerResult = {
  * Degraus de qualidade, do melhor para o mais leve: [quadros/s, qualidade WebP, resolução de trabalho].
  * Abaixo de 512 o conteúdo é reduzido e ampliado de volta: o arquivo fica menor e a figurinha
  * continua do mesmo tamanho na tela.
+ * Ajuste: prioriza manter os quadros/s (movimento fluido) e reduz antes o detalhe da imagem.
  */
 const LADDER: readonly (readonly [number, number, number])[] = [
-  [15, 60, 512], [12, 50, 512], [10, 45, 448], [10, 35, 384], [8, 30, 320], [6, 25, 256], [5, 20, 192],
+  [15, 60, 512], [15, 50, 448], [15, 40, 384], [12, 40, 352], [12, 30, 320], [10, 30, 256], [8, 25, 224],
 ];
 
 function withMetadata(webp: Buffer, meta?: StickerMetadata): Buffer {
