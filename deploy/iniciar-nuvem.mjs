@@ -62,6 +62,13 @@ const env = {
 };
 console.log(`[hospedagem] FFmpeg: ${env.FFMPEG_PATH}`);
 
-const bot = spawn(process.execPath, [join(ROOT, 'scripts', 'iniciar-bot.mjs')], { cwd: ROOT, stdio: 'inherit', env });
+// Hospedagem grátis tem pouca memória (512 MB). Prende o bot (e o FFmpeg que ele abre) a 1 núcleo:
+// assim o bot converte uma coisa por vez e o FFmpeg usa 1 thread, sem estourar a memória.
+const UM_NUCLEO = process.env.UM_NUCLEO !== 'false' && spawnSync('taskset', ['-c', '0', 'true']).status === 0;
+console.log(`[hospedagem] ${UM_NUCLEO ? 'usando 1 núcleo (taskset)' : 'taskset indisponível, usando todos os núcleos'}`);
+const [cmd, args] = UM_NUCLEO
+  ? ['taskset', ['-c', '0', process.execPath, join(ROOT, 'scripts', 'iniciar-bot.mjs')]]
+  : [process.execPath, [join(ROOT, 'scripts', 'iniciar-bot.mjs')]];
+const bot = spawn(cmd, args, { cwd: ROOT, stdio: 'inherit', env });
 bot.on('exit', code => process.exit(code ?? 1));
 for (const signal of ['SIGINT', 'SIGTERM']) process.on(signal, () => bot.kill(signal));
