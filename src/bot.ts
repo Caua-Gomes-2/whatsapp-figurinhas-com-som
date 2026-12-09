@@ -4,7 +4,7 @@ import { availableParallelism } from 'node:os';
 import { join } from 'node:path';
 import { createInterface, type Interface } from 'node:readline';
 import makeWASocket, {
-  DisconnectReason, downloadMediaMessage, jidDecode, normalizeMessageContent, useMultiFileAuthState,
+  DisconnectReason, downloadMediaMessage, fetchLatestBaileysVersion, jidDecode, normalizeMessageContent, useMultiFileAuthState,
   type WAMessage, type WASocket,
 } from '@whiskeysockets/baileys';
 import pino from 'pino';
@@ -767,7 +767,9 @@ async function handleErrorsCommand(text: string, message: WAMessage, actor: stri
 async function connect(): Promise<void> {
   await mkdir(AUTH_DIR, { recursive: true });
   const { state, saveCreds } = await useMultiFileAuthState(AUTH_DIR);
-  const current = makeWASocket({ auth: state, logger, markOnlineOnConnect: false, syncFullHistory: false });
+  // A versão embutida no Baileys envelhece e o WhatsApp recusa com 405: usa sempre a mais nova do WhatsApp Web.
+  const { version } = await fetchLatestBaileysVersion().catch(() => ({ version: undefined }));
+  const current = makeWASocket({ auth: state, logger, markOnlineOnConnect: false, syncFullHistory: false, ...(version ? { version } : {}) });
   socket = current;
   current.ev.on('creds.update', () => { saveCreds().catch(error => logError('não consegui salvar a sessão do WhatsApp', error, technicalText(error))); });
   current.ev.on('connection.update', ({ connection, lastDisconnect, qr }) => {
